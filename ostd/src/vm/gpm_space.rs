@@ -94,6 +94,7 @@ impl GuestPhysMemSpace {
     ///
     /// The caller must keep this address space borrowed while
     /// its page table is in use.
+    #[cfg_attr(target_arch = "aarch64", expect(dead_code, reason = "used by the VHE world switch in a later task"))]
     pub(crate) fn root_paddr(&self) -> u64 {
         self.pt.root_paddr() as u64
     }

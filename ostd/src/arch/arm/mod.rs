@@ -16,6 +16,7 @@ pub mod serial;
 pub(crate) mod task;
 mod timer;
 pub mod trap;
+pub mod vm;
 
 #[cfg(feature = "cvm_guest")]
 pub(crate) fn init_cvm_guest() {
@@ -41,6 +42,8 @@ pub(crate) unsafe fn late_init_on_bsp() {
 
     // SAFETY: This is only called once on this BSP in the boot context.
     unsafe { trap::init_on_cpu() };
+
+    vm::init();
 
     // SAFETY: The caller ensures that this function is only called once on BSP,
     // after the kernel page table is activated.
