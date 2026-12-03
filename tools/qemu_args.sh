@@ -150,6 +150,31 @@ if [ "$1" = "riscv" ]; then
     exit 0
 fi
 
+if [ "$1" = "aarch64-vhe" ]; then
+    # VHE (Virtual Host Extensions) requires ARMv8.1+. `-cpu max` exposes all
+    # features implemented by QEMU TCG; `cortex-a72` is ARMv8.0 and has no VHE.
+    # `virtualization=on` boots the kernel directly at EL2; `secure=off` avoids
+    # EL3/TF-A. Keep `-smp 1` until ARM SMP bringup is implemented.
+    QEMU_ARGS="\
+        -cpu max \
+        -machine virt,gic-version=3,virtualization=on,secure=off \
+        -m ${MEM:-8G} \
+        -smp 1 \
+        --no-reboot \
+        -nographic \
+        -display none \
+        -monitor chardev:mux \
+        -chardev stdio,id=mux,mux=on,signal=off,logfile=qemu.log \
+        -drive if=none,format=raw,id=x0,file=./test/initramfs/build/ext2.img \
+        -device virtio-blk-device,drive=x0 \
+        -device virtio-keyboard-device \
+        -device virtio-serial-device \
+        $CONSOLE_ARGS \
+    "
+    echo $QEMU_ARGS
+    exit 0
+fi
+
 if [ "$1" = "aarch64" ]; then
     # QEMU in KVM mode on a native aarch64 host only accepts host-compatible
     # CPU models (e.g. `host` or `max`).

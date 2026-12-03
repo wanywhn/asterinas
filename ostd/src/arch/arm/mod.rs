@@ -33,6 +33,12 @@ pub(crate) fn init_cvm_guest() {
 /// 2. This function must be called after the kernel page table is activated on
 ///    the bootstrapping processor.
 pub(crate) unsafe fn late_init_on_bsp() {
+    crate::early_println!(
+        "[vhe] Booting at EL{} (VHE={})",
+        boot::vhe::current_el(),
+        boot::vhe::has_vhe()
+    );
+
     // SAFETY: This is only called once on this BSP in the boot context.
     unsafe { trap::init_on_cpu() };
 

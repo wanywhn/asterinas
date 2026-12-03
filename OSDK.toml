@@ -95,3 +95,9 @@ supported_archs = ["aarch64"]
 boot.method = "vmm-direct"
 build.strip_elf = false
 qemu.args = "$(./tools/qemu_args.sh aarch64)"
+
+[scheme."aarch64-vhe"]
+supported_archs = ["aarch64"]
+boot.method = "vmm-direct"
+build.strip_elf = false
+qemu.args = "$(./tools/qemu_args.sh aarch64-vhe)"

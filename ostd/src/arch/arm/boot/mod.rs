@@ -3,6 +3,7 @@
 //! The ARM boot module defines the entrypoints of Asterinas.
 
 pub(crate) mod smp;
+pub(crate) mod vhe;
 
 use core::arch::global_asm;
 

@@ -22,6 +22,14 @@ TCR_TSZ_48             = (16 << 16 ) | (16 <<  0 )  // Virtual address width: 48
 # Bits for both tables:
 TCR_IPS_48             =   5 << 32                  // Physical address width: 48 bits
 
+# Hypervisor Configuration Register (HCR_EL2) for a VHE host.
+#   RW[31]  = 1  EL1/EL0 execution is AArch64.
+#   TGE[27] = 1  Route all exceptions to EL2 (VHE requires TGE=1).
+#   E2H[34] = 1  Virtual Host Extensions: EL1-named system registers
+#               accessed at EL2 alias their EL2 counterparts.
+# See Linux `HCR_HOST_VHE_FLAGS` in arch/arm64/include/asm/kvm_arm.h.
+HCR_VHE_FLAGS          = ( 1 << 31 ) | ( 1 << 27 ) | ( 1 << 34 )
+
 # Memory Attribute Indirection Register (MAIR)
 MAIR_0WBWA             = (0xFF << 0)  // Attr0: Normal memory, write-back, write-allocate
 MAIR_1DEVICE           = (0x00 << 8)  // Attr1: Device-nGnRnE memory
@@ -78,12 +86,30 @@ _start:
 die_load_address:
     b.ne    die_load_address
 
-    # Die if the kernel is executed at a wrong exception level.
-    # We do not support exception levels other than EL1.
+    # Exception level check.
+    # - EL1 (legacy default scheme): keep the original path unchanged.
+    # - EL2 (aarch64-vhe scheme): enable VHE before touching any EL1-named
+    #   system register below; thanks to E2H aliasing they configure EL2.
     mrs     x4, currentel
-    cmp     x4, #(0b01 << 2)  // EL, bits [3:2]: 01 = EL1
-die_exception_level:
-    b.ne    die_exception_level
+    and     x4, x4, #0xc      // EL, bits [3:2]
+    cmp     x4, #(0b01 << 2)
+    b.eq    1f
+    cmp     x4, #(0b10 << 2)
+    b.ne    2f
+
+    # VHE is architectural feature ARMv8.1+, reported by ID_AA64MMFR1_EL1.VH[7:4].
+    # Without it E2H is RES0 and the aliasing trick below would not work.
+    mrs     x6, id_aa64mmfr1_el1
+    ubfx    x6, x6, #4, #4
+    cbz     x6, 3f
+
+    ldr     x5, =HCR_VHE_FLAGS
+    msr     hcr_el2, x5
+    isb
+    b       1f
+2:  b       2b                       // unsupported EL: spin forever
+3:  b       3b                       // EL2 without VHE: spin forever
+1:
 
     # Set up translation control.
     ldr     x4, =(TCR_TG_4K | TCR_SH_INNER | TCR_ORGN_WBWA | TCR_IRGN_WBWA | TCR_TSZ_48 | TCR_IPS_48)
