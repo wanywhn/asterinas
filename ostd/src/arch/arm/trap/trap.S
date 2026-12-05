@@ -41,6 +41,12 @@ trap_common:
     # skip tpidr and sp
     add     sp, sp, #-16
 
+    # If a guest was running, this trap is a guest exit: save state and
+    # return to the host caller instead of the interrupted host context.
+    adrp    x1, GUEST_ACTIVE
+    ldr     w1, [x1, :lo12:GUEST_ACTIVE]
+    cbnz    w1, _guest_exit
+
     # read spsr and elr
     mrs     x2, spsr_el1
     mrs     x1, elr_el1
@@ -89,6 +95,33 @@ _trap_from_user:
     ldp     x27, x28, [sp], #16
     ldp     x29, x30, [sp], #16
 
+    ret
+
+_guest_exit:
+    # sp points to the saved guest trap frame.
+    mov     x0, sp
+    bl      handle_guest_exit
+
+    # Restore the host VHE configuration (RW | TGE | E2H).
+    movz    x1, #0x8000, lsl #16
+    movk    x1, #0x0800, lsl #16
+    movk    x1, #0x0004, lsl #32
+    msr     hcr_el2, x1
+    isb
+
+    adrp    x1, GUEST_ACTIVE
+    str     wzr, [x1, :lo12:GUEST_ACTIVE]
+
+    # Restore the host stack and callee-saved registers saved by vcpu_enter.
+    adrp    x1, HOST_SP
+    ldr     x1, [x1, :lo12:HOST_SP]
+    mov     sp, x1
+    ldp     x19, x20, [sp], #16
+    ldp     x21, x22, [sp], #16
+    ldp     x23, x24, [sp], #16
+    ldp     x25, x26, [sp], #16
+    ldp     x27, x28, [sp], #16
+    ldp     x29, x30, [sp], #16
     ret
 
 .macro HANDLER source kind
